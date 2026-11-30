@@ -1,4 +1,3 @@
-
 **/.venv/
 **/__pycache__/
 **/*.pyc
@@ -6,3 +5,8 @@
 
 hasla.txt
 cfg.php
+**/cfg_admin.php
+
+/lab7/vendor/*
+!/lab7/vendor/jquery-4.0.0.min.js
+/lab7/composer.phar
