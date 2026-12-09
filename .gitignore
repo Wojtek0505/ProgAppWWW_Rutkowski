@@ -10,3 +10,13 @@ cfg.php
 /lab7/vendor/*
 !/lab7/vendor/jquery-4.0.0.min.js
 /lab7/composer.phar
+
+# Lokalne konfiguracje Lab 8
+**/cfg_auth.php
+**/cfg_mail.php
+
+# Pliki lokalne Lab 8
+/lab8/vendor/
+**/cfg.php.*.bak
+
+/lab8/admin/*.bak
