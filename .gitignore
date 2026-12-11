@@ -20,3 +20,7 @@ cfg.php
 **/cfg.php.*.bak
 
 /lab8/admin/*.bak
+
+/lab9/vendor/
+/lab9/sql/backup_lab8.sql
+/lab9/admin/*.bak
