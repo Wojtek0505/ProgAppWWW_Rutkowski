@@ -1055,3 +1055,107 @@ Wynik: Pozytywny.
 ### Podsumowanie Lab 9
 
 Wszystkie wykonane testy funkcjonalne Lab 9 zakończyły się wynikiem pozytywnym. Sprawdzono zachowanie publicznej części strony, działanie panelu administracyjnego, walidację identyfikatorów, edycję podstron, ochronę strony głównej, wylogowanie i unieważnianie sesji administratora. Zweryfikowano również działanie wydzielonej walidacji formularza kontaktowego, wysyłanie wiadomości przez Mailpit oraz pełny proces resetowania hasła wraz z jednorazowością tokenu. Potwierdzono zachowanie danych podstron w bazie danych.
+
+## 18. Moduł kategorii i testy funkcjonalne — Lab 10
+
+### Test 137 — Struktura tabeli kategorii i dane testowe
+
+- **Cel:** Sprawdzenie poprawności utworzenia tabeli `kategorie` oraz przygotowania danych początkowych.
+- **Czynności:** Wykonano zapytanie `SELECT * FROM kategorie ORDER BY id` w bazie `moja_strona_lab10`. Sprawdzono liczbę rekordów, wartości pola `matka`, hierarchię kategorii i polskie znaki.
+- **Oczekiwany wynik:** Tabela zawiera 9 rekordów, w tym 2 kategorie główne oraz poprawnie powiązane kategorie podrzędne. Polskie znaki są wyświetlane prawidłowo.
+- **Wynik:** Pozytywny. Tabela zawierała 9 rekordów. Kategorie główne to `Elektronika` i `Dom i ogród`. Potwierdzono poprawność hierarchii oraz wyświetlania polskich znaków.
+
+### Test 138 — Wyświetlanie drzewa kategorii w panelu administracyjnym
+
+- **Cel:** Sprawdzenie poprawności pobierania kategorii z bazy danych i wyświetlania ich w postaci hierarchicznego drzewa.
+- **Czynności:** Zalogowano się do panelu administracyjnego Lab10 i otworzono zakładkę „Kategorie”. Sprawdzono rozmieszczenie kategorii głównych i podrzędnych oraz poprawność zagnieżdżenia kolejnych poziomów.
+- **Oczekiwany wynik:** Kategorie są wyświetlane w postaci prawidłowo zagnieżdżonego drzewa, z zachowaniem relacji nadrzędnych i podrzędnych.
+- **Wynik:** Pozytywny. Drzewo kategorii zostało poprawnie wyświetlone.
+
+### Test 139 — Dodawanie kategorii i podkategorii
+
+- **Cel:** Sprawdzenie poprawności dodawania nowych kategorii głównych oraz kategorii podrzędnych.
+- **Czynności:** Dodano testową kategorię główną, a następnie przypisaną do niej podkategorię. Sprawdzono ich obecność w drzewie kategorii.
+- **Oczekiwany wynik:** Nowe rekordy zostają zapisane w bazie danych, a podkategoria zostaje prawidłowo przypisana do wybranej kategorii nadrzędnej.
+- **Wynik:** Pozytywny. Kategorie zostały dodane i poprawnie wyświetlone w drzewie.
+
+### Test 140 — Edycja nazwy kategorii
+
+- **Cel:** Sprawdzenie poprawności zmiany nazwy istniejącej kategorii.
+- **Czynności:** Otworzono formularz edycji kategorii `Laptopy`, zmieniono jej nazwę na testową i zapisano zmiany. Sprawdzono wynik w drzewie kategorii.
+- **Oczekiwany wynik:** Nowa nazwa zostaje zapisana w bazie danych i wyświetlona w panelu administracyjnym.
+- **Wynik:** Pozytywny. Zmiana nazwy kategorii została poprawnie zapisana.
+
+### Test 141 — Zmiana kategorii nadrzędnej
+
+- **Cel:** Sprawdzenie poprawności przenoszenia kategorii do innej kategorii nadrzędnej.
+- **Czynności:** Zmieniono kategorię nadrzędną dla kategorii `Laptopy`, a następnie sprawdzono jej położenie w drzewie kategorii. Po zakończeniu testu przywrócono pierwotne przypisanie.
+- **Oczekiwany wynik:** Kategoria zostaje przeniesiona do wybranego rodzica, a zmiana zostaje poprawnie zapisana w bazie danych.
+- **Wynik:** Pozytywny. Zmiana kategorii nadrzędnej zadziałała prawidłowo. Następnie przywrócono pierwotną strukturę.
+
+### Test 142 — Zachowanie potomków po zmianie kategorii nadrzędnej
+
+- **Cel:** Sprawdzenie, czy zmiana rodzica kategorii nie powoduje utraty lub nieprawidłowego przypisania jej podkategorii.
+- **Czynności:** Po zmianie kategorii nadrzędnej sprawdzono położenie kategorii potomnej `Laptopy gamingowe` w drzewie.
+- **Oczekiwany wynik:** Potomkowie pozostają przypisani do swojej bezpośredniej kategorii nadrzędnej i zachowują dotychczasową strukturę.
+- **Wynik:** Pozytywny. Kategoria `Laptopy gamingowe` zachowała przypisanie do `Laptopy`.
+
+### Test 143 — Ochrona przed utworzeniem cyklu w hierarchii kategorii
+
+- **Cel:** Sprawdzenie zabezpieczenia przed przypisaniem kategorii jako własnego rodzica lub przypisaniem jej do jednego z własnych potomków.
+- **Czynności:** Sprawdzono dostępne opcje kategorii nadrzędnych podczas edycji kategorii. Zweryfikowano, czy edytowana kategoria i jej potomkowie są wykluczeni z listy możliwych rodziców.
+- **Oczekiwany wynik:** Formularz nie pozwala wybrać kategorii, której przypisanie spowodowałoby powstanie cyklu w hierarchii.
+- **Wynik:** Pozytywny. Edytowana kategoria oraz jej potomkowie nie byli dostępni na liście kategorii nadrzędnych.
+
+### Test 144 — Walidacja nazwy kategorii
+
+- **Cel:** Sprawdzenie ograniczenia długości nazwy kategorii do maksymalnie 100 znaków.
+- **Czynności:** Sprawdzono formularz dodawania kategorii i jego ograniczenie długości pola nazwy. Wykorzystano również testową nazwę o długości 100 znaków.
+- **Oczekiwany wynik:** Formularz pozwala wprowadzić maksymalnie 100 znaków, a nazwa mieszcząca się w limicie może zostać zapisana.
+- **Wynik:** Pozytywny. Pole formularza ograniczało długość nazwy do 100 znaków. Testowa nazwa o długości 100 znaków została zapisana.
+
+### Test 145 — Blokowanie usuwania kategorii posiadającej podkategorie
+
+- **Cel:** Sprawdzenie zabezpieczenia przed usunięciem kategorii nadrzędnej, która posiada kategorie podrzędne.
+- **Czynności:** Podjęto próbę usunięcia testowej kategorii głównej `Kategoria testowa` (ID 10), do której przypisana była `Podkategoria testowa` (ID 11).
+- **Oczekiwany wynik:** Operacja usunięcia zostaje zablokowana, a administrator otrzymuje odpowiedni komunikat.
+- **Wynik:** Pozytywny. Usunięcie zostało zablokowane. Wyświetlono komunikat: „Nie można usunąć kategorii, która posiada podkategorie.”
+
+### Test 146 — Usuwanie kategorii podrzędnej
+
+- **Cel:** Sprawdzenie poprawności usuwania kategorii, która nie posiada własnych podkategorii.
+- **Czynności:** Usunięto testową kategorię `Podkategoria testowa` (ID 11) za pomocą przycisku „Usuń” w panelu administracyjnym.
+- **Oczekiwany wynik:** Kategoria zostaje usunięta z bazy danych, a administrator otrzymuje potwierdzenie wykonania operacji.
+- **Wynik:** Pozytywny. Kategoria została usunięta. Wyświetlono komunikat: „Kategoria została usunięta.”
+
+### Test 147 — Usuwanie kategorii po usunięciu jej podkategorii
+
+- **Cel:** Sprawdzenie możliwości usunięcia kategorii nadrzędnej po wcześniejszym usunięciu wszystkich jej podkategorii.
+- **Czynności:** Po usunięciu `Podkategorii testowej` ponownie usunięto `Kategorię testową` (ID 10).
+- **Oczekiwany wynik:** Kategoria, która nie posiada już podkategorii, zostaje poprawnie usunięta.
+- **Wynik:** Pozytywny. Kategoria została usunięta z bazy danych.
+
+### Test 148 — Zachowanie danych po zakończeniu testów
+
+- **Cel:** Sprawdzenie, czy po zakończeniu testowania modułu kategorii baza danych zawiera wyłącznie pierwotne dane testowe.
+- **Czynności:** Usunięto pozostałą kategorię testową o ID 12, zawierającą nazwę o długości 100 znaków. Następnie sprawdzono zawartość tabeli `kategorie`.
+- **Oczekiwany wynik:** W tabeli pozostaje 9 pierwotnych kategorii, bez dodatkowych rekordów utworzonych na potrzeby testów.
+- **Wynik:** Pozytywny. W tabeli pozostało 9 pierwotnych kategorii.
+
+### Test 149 — Zachowanie publicznej części strony po dodaniu modułu kategorii
+
+- **Cel:** Sprawdzenie, czy wprowadzenie modułu kategorii w panelu administracyjnym nie spowodowało niezamierzonych zmian w publicznej części strony.
+- **Czynności:** Otworzono stronę główną Lab10 i sprawdzono jej poprawne działanie po wprowadzeniu zmian w panelu administracyjnym.
+- **Oczekiwany wynik:** Publiczna część strony działa poprawnie i zachowuje dotychczasowy wygląd.
+- **Wynik:** Pozytywny.
+
+### Test 150 — Poprawność składni pliku panelu administracyjnego
+
+- **Cel:** Sprawdzenie poprawności składni PHP po rozbudowaniu panelu administracyjnego o obsługę kategorii.
+- **Czynności:** W terminalu wykonano polecenie `php -l .\admin\admin.php` z katalogu `lab10`.
+- **Oczekiwany wynik:** Brak błędów składni PHP.
+- **Wynik:** Pozytywny. PHP zwróciło komunikat `No syntax errors detected in .\admin\admin.php`.
+
+### Podsumowanie Lab 10
+
+Wszystkie wykonane testy funkcjonalne Lab 10 zakończyły się wynikiem pozytywnym. Sprawdzono poprawność utworzenia tabeli kategorii i przygotowania danych początkowych, wyświetlanie hierarchicznego drzewa kategorii, dodawanie nowych kategorii i podkategorii, edycję nazw oraz zmianę kategorii nadrzędnych. Zweryfikowano zachowanie potomków po przenoszeniu kategorii, zabezpieczenie przed powstawaniem cykli w hierarchii oraz walidację długości nazw. Przetestowano również usuwanie kategorii, w tym blokowanie usuwania kategorii posiadających podkategorie. Po zakończeniu testów usunięto dodatkowe rekordy testowe i potwierdzono zachowanie 9 pierwotnych kategorii. Sprawdzono także poprawność składni PHP oraz zachowanie publicznej części strony.

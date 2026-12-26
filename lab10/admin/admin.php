@@ -1052,7 +1052,7 @@ if (
                         id="alias"
                         name="alias"
                         maxlength="20"
-                        pattern="[a-z0-9-]{1,20}"
+                        pattern="(?:[a-z0-9]|-){1,20}"
                         required
                         value="<?= h($edytowanaPodstrona['alias'] ?? '') ?>"
                     >

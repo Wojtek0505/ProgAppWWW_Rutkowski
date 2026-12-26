@@ -4,7 +4,7 @@
 
 ## Opis projektu
 
-Projekt przedstawia prostą stronę internetową sklepu RTV AGD. Zawiera stronę główną, podstrony dotyczące produktów i kontaktu, stronę z materiałami wideo oraz katalog produktów obsługiwany przez PHP.
+Projekt przedstawia prostą stronę internetową sklepu RTV AGD. Zawiera stronę główną, podstrony dotyczące produktów i kontaktu, stronę z materiałami wideo oraz katalog produktów obsługiwany przez PHP. Projekt rozwijany jest w ramach kolejnych laboratoriów z przedmiotu WWW.
 
 W ramach laboratorium 1 przygotowano strukturę stron w semantycznym HTML oraz responsywny wygląd przy użyciu CSS.
 
@@ -24,28 +24,32 @@ Laboratorium 8 rozwija CMS z laboratorium 7 o formularz kontaktowy obsługujący
 
 Laboratorium 9 rozwija projekt z laboratorium 8 poprzez porządkowanie i refaktoryzację istniejącego kodu. Zachowano dotychczasowe funkcjonalności strony, panelu CMS, formularza kontaktowego i resetowania hasła. Wydzielono walidację danych formularza kontaktowego do osobnej funkcji, uporządkowano odpowiedzialności funkcji, dodano dokumentację PHPDoc do kluczowych funkcji oraz sprawdzono zapytania SQL i wykorzystywane indeksy. Przygotowano również dokumentację przepływów żądań HTTP i testów.
 
-Laboratorium 10 rozpoczyna etap budowy sklepu internetowego. Projekt został skopiowany z laboratorium 9 do osobnego katalogu `lab10`. Przygotowano oddzielną bazę danych `moja_strona_lab10`, skonfigurowano osobne konta użytkowników bazy danych oraz zaktualizowano konfigurację połączeń. Wersję projektu oznaczono jako `v1.9`. Dalsze funkcjonalności laboratorium 10 zostaną opisane po ich wykonaniu.
+Laboratorium 10 rozpoczyna etap budowy sklepu internetowego. Projekt został skopiowany z laboratorium 9 do osobnego katalogu `lab10`. Przygotowano oddzielną bazę danych `moja_strona_lab10`, osobne konta użytkowników bazy danych oraz lokalne konfiguracje połączeń. Wersję projektu oznaczono jako `v1.9`.
 
-Aktualna wersja projektu to **v1.9**.
+W ramach laboratorium 10 utworzono tabelę `kategorie`, która umożliwia przechowywanie hierarchicznej struktury kategorii i podkategorii. Rozbudowano panel administracyjny CMS o moduł zarządzania kategoriami. Administrator może dodawać kategorie główne i podkategorie, edytować ich nazwy, zmieniać ich położenie w drzewie oraz usuwać kategorie, które nie posiadają dzieci. Dodano kontrolę poprawności danych, ochronę przed utworzeniem cykli w hierarchii oraz zabezpieczenia formularzy.
 
 ## Struktura projektu
 
+Najważniejsze pliki i katalogi projektu:
+
 - `index.php` — główny plik strony zawierający wspólny szablon HTML, nagłówek, dynamiczne menu, sekcję główną i stopkę.
-- `lab4.php` — niezależny katalog produktów obsługiwany przez PHP.
+- `lab4.php` — katalog produktów obsługiwany przez PHP.
 - `status.php` — skrypt PHP zwracający odpowiedź serwera dla komunikacji AJAX.
 - `cfg.php` — lokalna konfiguracja publicznego połączenia z bazą danych za pomocą PDO.
-- `cfg.example.php` — przykładowa konfiguracja publicznego połączenia z bazą danych bez rzeczywistych danych dostępowych.
+- `cfg.example.php` — przykładowa konfiguracja publicznego połączenia z bazą danych.
 - `cfg_auth.php` — lokalna konfiguracja połączenia PDO wykorzystywanego do uwierzytelniania administratorów.
 - `cfg_mail.php` — lokalna konfiguracja serwera SMTP, nadawcy, odbiorcy i bazowego adresu aplikacji.
-- `showpage.php` — funkcja pobierająca opublikowaną podstronę z bazy danych na podstawie aliasu.
+- `showpage.php` — funkcje pobierające i wyświetlające podstrony z bazy danych.
 - `contact.php` — obsługa formularza kontaktowego, walidacji danych, wysyłania wiadomości e-mail i operacji związanych z resetowaniem hasła.
 - `reset_hasla.php` — obsługa strony resetowania hasła administratora.
-- `sql/schema.sql` — definicja struktury bazy danych i tabeli `page_list`.
+- `sql/schema.sql` — definicja struktury tabeli `page_list`.
 - `sql/seed.sql` — początkowe dane podstron.
-- `sql/08_admin.sql` — skrypt tworzący tabelę `admin_accounts` na potrzeby uwierzytelniania administratorów i resetowania haseł.
-- `admin/admin.php` — panel administracyjny CMS obsługujący logowanie, wylogowanie i zarządzanie podstronami.
+- `sql/08_admin.sql` — skrypt tworzący tabelę `admin_accounts`.
+- `sql/10_kategorie.sql` — definicja tabeli `kategorie` wraz z kluczem obcym.
+- `sql/10_kategorie_testowe.sql` — przykładowe dane kategorii i podkategorii.
+- `admin/admin.php` — panel administracyjny CMS obsługujący logowanie, wylogowanie, zarządzanie podstronami i kategoriami.
 - `admin/cfg_admin.php` — lokalna konfiguracja administracyjnego połączenia z bazą danych.
-- `admin/cfg_admin.example.php` — przykładowa konfiguracja administracyjna bez rzeczywistych danych dostępowych.
+- `admin/cfg_admin.example.php` — przykładowa konfiguracja administracyjna.
 - `admin/purifier.php` — konfiguracja HTML Purifier i dozwolonych elementów HTML.
 - `includes/naglowek.php` — fragment nagłówka wykorzystywany przez katalog PHP.
 - `includes/produkty.php` — dane produktów zapisane w tablicy PHP.
@@ -124,15 +128,132 @@ Laboratorium 9 koncentruje się na poprawie organizacji kodu bez zmiany dotychcz
 
 Laboratorium 10 rozwija projekt na podstawie kopii laboratorium 9. Prace są prowadzone w osobnym katalogu `lab10` i na oddzielnej bazie danych `moja_strona_lab10`.
 
-Przygotowano osobne konta MariaDB dla publicznego odczytu podstron, uwierzytelniania administratora oraz operacji administracyjnych CMS.
+**Przygotowanie środowiska**
 
-Aktualny etap obejmuje przygotowanie projektu do dalszej rozbudowy. Szczegółowy opis funkcjonalności, struktury bazy danych i testów zostanie uzupełniony po zakończeniu implementacji laboratorium 10.
+- Skopiowano projekt laboratorium 9 do osobnego katalogu `lab10`.
+- Utworzono oddzielną bazę danych `moja_strona_lab10`.
+- Przygotowano osobne konta MariaDB dla publicznego odczytu podstron, uwierzytelniania administratora oraz operacji administracyjnych CMS.
+- Zaktualizowano lokalne konfiguracje połączeń PDO.
+- Zachowano dotychczasowe funkcjonalności strony i panelu administracyjnego.
+- Wersję projektu oznaczono jako `v1.9`.
+
+**Tabela kategorii**
+
+Utworzono tabelę `kategorie`, która przechowuje hierarchię kategorii i podkategorii.
+
+Tabela zawiera trzy kolumny:
+
+| Kolumna | Typ | Przeznaczenie |
+|---|---|---|
+| `id` | `INT UNSIGNED` | Unikalny identyfikator kategorii, klucz główny i AUTO_INCREMENT |
+| `matka` | `INT UNSIGNED NULL` | Identyfikator kategorii nadrzędnej; `NULL` oznacza kategorię główną |
+| `nazwa` | `VARCHAR(100)` | Nazwa kategorii |
+
+Tabela korzysta z silnika InnoDB i kodowania `utf8mb4`. Kolumna `matka` jest kluczem obcym wskazującym na `id` w tej samej tabeli. Zastosowano regułę `ON DELETE RESTRICT`, która uniemożliwia usunięcie kategorii nadrzędnej, jeśli nadal posiada ona podkategorie.
+
+**Przykładowa hierarchia kategorii**
+
+Dane testowe tworzą dwie główne gałęzie:
+
+| ID | Matka | Nazwa |
+|---:|---:|---|
+| 1 | NULL | Elektronika |
+| 2 | NULL | Dom i ogród |
+| 3 | 1 | Komputery |
+| 4 | 3 | Laptopy |
+| 5 | 4 | Laptopy gamingowe |
+| 6 | 1 | Telefony |
+| 7 | 6 | Smartfony |
+| 8 | 2 | AGD |
+| 9 | 8 | Małe AGD |
+
+Przykładowa ścieżka kategorii posiadająca cztery poziomy:
+
+`Elektronika → Komputery → Laptopy → Laptopy gamingowe`
+
+Relacje między rekordami są zapisane za pomocą kolumn `id` i `matka`. Dzięki temu kategoria może posiadać dowolną liczbę podkategorii, a struktura nie jest ograniczona do dwóch poziomów.
+
+**Wyświetlanie drzewa kategorii**
+
+W panelu administracyjnym dodano sekcję Kategorie.
+
+Wszystkie rekordy pobierane są jednym zapytaniem SQL:
+
+```sql
+SELECT id, matka, nazwa
+FROM kategorie
+ORDER BY nazwa, id;
+```
+
+Pobrane rekordy są następnie grupowane w PHP według wartości `matka`. Dzięki temu funkcja wyświetlająca drzewo nie wykonuje kolejnych zapytań do bazy danych dla każdego poziomu hierarchii.
+
+Do wyświetlania wykorzystano funkcję rekurencyjną `WyswietlDzieciKategorii()`. Funkcja otrzymuje identyfikator kategorii nadrzędnej i wyszukuje w przygotowanej tablicy jej bezpośrednie dzieci.
+
+Pierwsze wywołanie funkcji przekazuje `NULL`, dzięki czemu wyszukiwane są kategorie główne. Dla każdej znalezionej kategorii tworzony jest element listy HTML `<li>`. Jeżeli kategoria posiada dzieci, funkcja tworzy zagnieżdżoną listę `<ul>` i wywołuje samą siebie, przekazując identyfikator aktualnej kategorii.
+
+Przykładowy przebieg dla kategorii `Elektronika`:
+
+1. Wywołanie początkowe z argumentem `NULL` znajduje kategorie główne.
+2. Funkcja znajduje kategorię `Elektronika` o ID 1.
+3. Następuje wywołanie dla ID 1, które znajduje `Komputery` i `Telefony`.
+4. Dla ID 3 zostaje znaleziona kategoria `Laptopy`.
+5. Dla ID 4 zostaje znaleziona kategoria `Laptopy gamingowe`.
+6. Wywołanie dla ID 5 nie znajduje dzieci, więc kończy przetwarzanie tej gałęzi.
+7. Po zakończeniu rekurencji funkcja wraca do kolejnych kategorii na poprzednich poziomach.
+
+Rekurencja kończy się, gdy dla przekazanego identyfikatora nie ma już dzieci. Jeżeli tabela jest pusta, panel wyświetla komunikat „Brak kategorii”.
+
+Nazwy kategorii są zabezpieczane przed umieszczeniem w HTML za pomocą `htmlspecialchars()`.
+
+**Zarządzanie kategoriami**
+
+Panel administracyjny umożliwia:
+
+- dodawanie kategorii głównych;
+- dodawanie podkategorii z wyborem kategorii nadrzędnej;
+- edytowanie nazwy kategorii;
+- zmianę kategorii nadrzędnej;
+- usuwanie kategorii, które nie posiadają dzieci.
+
+Podczas przenoszenia kategorii jej potomkowie pozostają przypisani do niej. Zmiana rodzica nie powoduje zmiany identyfikatorów kategorii ani bezpośrednich relacji między nią a jej dziećmi.
+
+Usuwanie jest możliwe wyłącznie dla kategorii będących liśćmi drzewa. Jeżeli kategoria posiada dzieci, operacja jest blokowana, a panel wyświetla odpowiedni komunikat. Usunięcie kategorii nadrzędnej wymaga wcześniejszego usunięcia jej podkategorii.
+
+**Walidacja i zabezpieczenia**
+
+W module kategorii zastosowano następujące zabezpieczenia:
+
+- kontrolę aktywnej sesji administratora przed wyświetleniem chronionej sekcji i wykonaniem operacji;
+- obsługę operacji zmieniających dane wyłącznie metodą POST;
+- ochronę formularzy za pomocą tokenów CSRF;
+- zapytania PDO przygotowywane za pomocą `prepare()` i wykonywane przez `execute()`;
+- walidację nazwy kategorii po zastosowaniu `trim()`;
+- ograniczenie długości nazwy do 100 znaków;
+- sprawdzanie poprawności identyfikatorów kategorii;
+- sprawdzanie istnienia wybranej kategorii nadrzędnej;
+- blokowanie prób przeniesienia kategorii do samej siebie lub do własnego potomka;
+- blokowanie usuwania kategorii posiadających dzieci;
+- przekierowanie HTTP 303 po poprawnym zapisie, aby odświeżenie strony nie ponawiało operacji.
+
+Przy edycji kategorii kontrola cyklu polega na sprawdzeniu proponowanego rodzica i kolejnych jego przodków. Jeżeli podczas przechodzenia w górę hierarchii zostanie napotkana edytowana kategoria, przeniesienie zostałoby wykonane do własnego potomka i musi zostać odrzucone. Wykrycie powtórzonego identyfikatora również oznacza nieprawidłową strukturę.
+
+**Podział odpowiedzialności w kodzie**
+
+Obsługa modułu kategorii została zorganizowana w pliku `admin/admin.php` z podziałem na funkcje realizujące różne zadania:
+
+- **Obsługa bazy danych:** `PobierzKategorie()`, `PobierzKategoriePoId()` oraz funkcje wykonujące operacje dodawania, aktualizacji i usuwania rekordów.
+- **Przygotowanie i reguły danych:** `GrupujKategorie()`, `PobierzPotomkowKategorii()` oraz `SprawdzCzyNiePowstanieCykl()`.
+- **Wyświetlanie:** `WyswietlDzieciKategorii()`, `WyswietlOpcjeKategorii()`, `FormularzDodawaniaKategorii()`, `FormularzEdycjiKategorii()` i `ListaKategorii()`.
+
+Takie rozwiązanie oddziela pobieranie danych, sprawdzanie poprawności operacji oraz prezentację drzewa i formularzy.
 
 ## Baza danych i zapytania SQL
 
 Projekt wykorzystuje bazę danych MariaDB `moja_strona_lab10`.
 
-Tabela `page_list` zawiera następujące kolumny:
+### Tabela `page_list`
+
+Tabela `page_list` przechowuje treści podstron serwisu.
 
 | Kolumna | Typ | Przeznaczenie |
 |---|---|---|
@@ -140,20 +261,21 @@ Tabela `page_list` zawiera następujące kolumny:
 | `alias` | `VARCHAR(20)` | Unikalny alias podstrony |
 | `page_title` | `VARCHAR(255)` | Tytuł podstrony |
 | `page_content` | `TEXT` | Treść podstrony |
-| `status` | `TINYINT UNSIGNED` | Status publikacji, domyślnie 1 |
+| `status` | `TINYINT UNSIGNED` | Status publikacji |
 
-Tabela wykorzystuje dwa indeksy:
+Tabela wykorzystuje klucz główny na kolumnie `id` oraz unikalny indeks na kolumnie `alias`. Indeks zapobiega tworzeniu podstron o powtarzających się aliasach i przyspiesza ich wyszukiwanie.
 
-- `PRIMARY KEY` na kolumnie `id`.
-- Unikalny indeks `alias` na kolumnie `alias`.
+### Tabela `admin_accounts`
 
-Indeks `alias` zapobiega tworzeniu podstron o powtarzających się aliasach i przyspiesza wyszukiwanie podstron.
+Tabela `admin_accounts` przechowuje konta administratorów oraz dane wykorzystywane podczas uwierzytelniania i resetowania haseł. Zawiera również mechanizm wersjonowania sesji administratora.
+
+### Tabela `kategorie`
+
+Tabela `kategorie` przechowuje hierarchię kategorii i podkategorii. Szczegóły jej struktury, relacji i przykładowych danych opisano w sekcji Laboratorium 10.
 
 ### Najważniejsze zapytania SQL
 
-**1. Odczyt podstrony na podstawie aliasu**
-
-Zapytanie znajduje opublikowaną podstronę o określonym aliasie. Wykorzystywane jest w funkcji `PokazPodstrone()` w pliku `showpage.php`.
+**1. Odczyt opublikowanej podstrony na podstawie aliasu**
 
 ```sql
 SELECT id, page_title, page_content
@@ -162,9 +284,9 @@ WHERE alias = :alias AND status = 1
 LIMIT 1;
 ```
 
-**2. Pobieranie opublikowanych podstron**
+Zapytanie jest wykorzystywane do pobierania opublikowanej podstrony.
 
-Zapytanie pobiera listę wszystkich opublikowanych podstron i jest wykorzystywane przy wyświetlaniu dostępnych podstron serwisu.
+**2. Pobieranie opublikowanych podstron**
 
 ```sql
 SELECT id, page_title, alias
@@ -173,9 +295,9 @@ WHERE status = 1
 ORDER BY id;
 ```
 
-**3. Aktualizacja podstrony**
+Zapytanie pobiera listę opublikowanych podstron wykorzystywaną między innymi przy budowaniu menu.
 
-Zapytanie umożliwia zmianę tytułu, treści i statusu podstrony w panelu administracyjnym.
+**3. Aktualizacja podstrony**
 
 ```sql
 UPDATE page_list
@@ -185,14 +307,36 @@ SET page_title = :page_title,
 WHERE id = :id;
 ```
 
-**4. Usuwanie podstrony**
+Zapytanie umożliwia zmianę tytułu, treści i statusu podstrony w panelu administracyjnym.
 
-Zapytanie usuwa podstronę na podstawie jej identyfikatora.
+**4. Usuwanie podstrony**
 
 ```sql
 DELETE FROM page_list
 WHERE id = :id;
 ```
+
+Zapytanie usuwa podstronę na podstawie jej identyfikatora.
+
+**5. Pobieranie kategorii**
+
+```sql
+SELECT id, matka, nazwa
+FROM kategorie
+ORDER BY nazwa, id;
+```
+
+Zapytanie pobiera wszystkie kategorie. Grupowanie i budowanie hierarchii odbywa się później po stronie PHP.
+
+**6. Sprawdzanie liczby podkategorii**
+
+```sql
+SELECT COUNT(*)
+FROM kategorie
+WHERE matka = :id;
+```
+
+Zapytanie pozwala sprawdzić, czy dana kategoria posiada bezpośrednie dzieci. Jest wykorzystywane do blokowania usuwania kategorii nadrzędnych.
 
 ### Analiza wydajności zapytania
 
@@ -205,3 +349,70 @@ FROM page_list
 WHERE alias = 'glowna' AND status = 1
 LIMIT 1;
 ```
+
+Wyszukiwanie wykorzystuje indeks na kolumnie `alias`, co pozwala uniknąć konieczności przeszukiwania całej tabeli w celu znalezienia podstrony.
+
+## Uruchomienie projektu
+
+Projekt można uruchomić lokalnie za pomocą serwera Apache, PHP i MariaDB, na przykład w środowisku XAMPP.
+
+1. Skopiować katalog projektu do katalogu dokumentów serwera Apache, np. `htdocs`.
+2. Uruchomić Apache i MariaDB.
+3. Utworzyć bazę danych `moja_strona_lab10`.
+4. Zaimportować skrypty SQL w odpowiedniej kolejności:
+   - `sql/schema.sql` — struktura tabeli `page_list`;
+   - `sql/seed.sql` — początkowe dane podstron;
+   - `sql/08_admin.sql` — tabela `admin_accounts`;
+   - `sql/10_kategorie.sql` — tabela `kategorie`;
+   - `sql/10_kategorie_testowe.sql` — przykładowe dane kategorii.
+5. Przygotować lokalne pliki konfiguracyjne połączeń PDO na podstawie dostępnych plików przykładowych.
+6. Skonfigurować osobne konta MariaDB i nadać im odpowiednie uprawnienia.
+7. Zainstalować zależności PHP za pomocą Composer:
+
+```powershell
+composer install
+```
+
+8. Skonfigurować lokalny serwer SMTP Mailpit zgodnie z ustawieniami w `cfg_mail.php`.
+9. Otworzyć stronę pod adresem:
+
+```text
+http://localhost/lab10
+```
+
+Panel administracyjny jest dostępny pod adresem:
+
+```text
+http://localhost/lab10/admin/admin.php
+```
+
+Dane dostępowe administratora należy skonfigurować lokalnie. Nie należy umieszczać haseł ani rzeczywistych danych dostępowych w publicznym repozytorium.
+
+## Testowanie
+
+Przeprowadzone próby funkcjonalne i testy regresji są opisane w pliku `TESTY.md`.
+
+Dokumentacja testów obejmuje między innymi:
+
+- sprawdzenie struktury tabeli kategorii i poprawności danych;
+- wyświetlanie hierarchii kategorii;
+- dodawanie kategorii i podkategorii;
+- edycję nazwy kategorii;
+- zmianę kategorii nadrzędnej;
+- zachowanie potomków po przeniesieniu kategorii;
+- kontrolę przed utworzeniem cyklu w hierarchii;
+- walidację długości nazwy;
+- blokowanie usuwania kategorii posiadającej dzieci;
+- usuwanie kategorii będących liśćmi drzewa;
+- sprawdzenie poprawności działania strony publicznej;
+- kontrolę składni pliku PHP.
+
+Wyniki poszczególnych prób, ich oczekiwane rezultaty i zaobserwowane zachowanie aplikacji znajdują się w `TESTY.md`. Zakres wykonanych prób należy interpretować zgodnie z opisem konkretnego testu.
+
+## Repozytorium
+
+Kod źródłowy projektu jest przechowywany w repozytorium GitHub:
+
+`https://github.com/Wojtek0505/ProgAppWWW_Rutkowski`
+
+Laboratoria są przechowywane w osobnych katalogach, aby zmiany w kolejnych etapach projektu nie nadpisywały wcześniejszych wersji.
