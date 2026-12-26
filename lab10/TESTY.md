@@ -1156,6 +1156,58 @@ Wszystkie wykonane testy funkcjonalne Lab 9 zakończyły się wynikiem pozytywny
 - **Oczekiwany wynik:** Brak błędów składni PHP.
 - **Wynik:** Pozytywny. PHP zwróciło komunikat `No syntax errors detected in .\admin\admin.php`.
 
-### Podsumowanie Lab 10
+## 19. Końcowe testy bezpieczeństwa i regresji — Lab 10
 
-Wszystkie wykonane testy funkcjonalne Lab 10 zakończyły się wynikiem pozytywnym. Sprawdzono poprawność utworzenia tabeli kategorii i przygotowania danych początkowych, wyświetlanie hierarchicznego drzewa kategorii, dodawanie nowych kategorii i podkategorii, edycję nazw oraz zmianę kategorii nadrzędnych. Zweryfikowano zachowanie potomków po przenoszeniu kategorii, zabezpieczenie przed powstawaniem cykli w hierarchii oraz walidację długości nazw. Przetestowano również usuwanie kategorii, w tym blokowanie usuwania kategorii posiadających podkategorie. Po zakończeniu testów usunięto dodatkowe rekordy testowe i potwierdzono zachowanie 9 pierwotnych kategorii. Sprawdzono także poprawność składni PHP oraz zachowanie publicznej części strony.
+### Test 151 — dostęp do panelu po wylogowaniu
+- **Cel:** Sprawdzenie ochrony panelu administratora.
+- **Czynności:** Wylogowanie i bezpośrednie otwarcie `admin/admin.php`.
+- **Oczekiwany wynik:** Wyświetlenie formularza logowania.
+- **Wynik:** Pozytywny. Panel wymaga ponownego zalogowania.
+
+### Test 152 — nieprawidłowy token CSRF
+- **Cel:** Sprawdzenie ochrony operacji POST.
+- **Czynności:** Zmiana wartości `csrf_admin` w formularzu dodawania kategorii i wysłanie formularza.
+- **Oczekiwany wynik:** Odrzucenie żądania.
+- **Wynik:** Pozytywny. Serwer zwrócił HTTP 403 Forbidden.
+
+### Test 153 — pusta nazwa kategorii
+- **Cel:** Sprawdzenie walidacji nazwy po usunięciu białych znaków.
+- **Czynności:** Wysłanie formularza z nazwą składającą się wyłącznie ze spacji.
+- **Oczekiwany wynik:** Odrzucenie danych.
+- **Wynik:** Pozytywny. Serwer zwrócił HTTP 400 Bad Request.
+
+### Test 154 — nieistniejący rodzic kategorii
+- **Cel:** Sprawdzenie walidacji identyfikatora kategorii nadrzędnej.
+- **Czynności:** Próba dodania kategorii z identyfikatorem rodzica `999999`.
+- **Oczekiwany wynik:** Odrzucenie nieistniejącego identyfikatora.
+- **Wynik:** Pozytywny. Serwer zwrócił HTTP 400 Bad Request.
+
+### Test 155 — próba utworzenia cyklu przez przypisanie potomka
+- **Cel:** Sprawdzenie ochrony przed cykliczną hierarchią.
+- **Czynności:** Próba przypisania kategorii Elektronika (ID 1) do jej potomka Komputery (ID 3).
+- **Oczekiwany wynik:** Odrzucenie operacji.
+- **Wynik:** Pozytywny. Serwer zwrócił HTTP 400 Bad Request.
+
+### Test 156 — próba przypisania kategorii do samej siebie
+- **Cel:** Sprawdzenie blokowania samodzielnego przypisania jako rodzica.
+- **Czynności:** Próba ustawienia Elektroniki (ID 1) jako własnej kategorii nadrzędnej.
+- **Oczekiwany wynik:** Odrzucenie operacji.
+- **Wynik:** Pozytywny. Serwer zwrócił HTTP 400 Bad Request.
+
+### Test 157 — zagnieżdżenie drzewa kategorii
+- **Cel:** Sprawdzenie poprawności struktury HTML drzewa kategorii.
+- **Czynności:** Kontrola poziomów zagnieżdżenia elementów listy w narzędziach deweloperskich przeglądarki.
+- **Oczekiwany wynik:** Poprawne wyświetlenie hierarchii do czterech poziomów.
+- **Wynik:** Pozytywny. Potwierdzono występowanie poziomów 1, 2, 3 i 4.
+
+### Test 158 — regresja edycji podstron CMS
+- **Cel:** Sprawdzenie, czy moduł kategorii nie uszkodził wcześniejszej funkcjonalności CMS.
+- **Czynności:** Edycja tytułu podstrony `produkt`, zapis zmiany, a następnie przywrócenie oryginalnego tytułu `Telewizor Samsung UE55U8092HU`.
+- **Oczekiwany wynik:** Poprawny zapis i przekierowanie po operacji POST.
+- **Wynik:** Pozytywny. Oba zapisy zakończyły się odpowiedzią HTTP 303 See Other. Oryginalny tytuł został przywrócony.
+
+### Test 159 — końcowa kontrola projektu
+- **Cel:** Sprawdzenie poprawności składni i zmian przed publikacją.
+- **Czynności:** Wykonanie `php -l .\\lab10\\admin\\admin.php` oraz `git diff --check`.
+- **Oczekiwany wynik:** Brak błędów składni i problemów z formatowaniem zmian.
+- **Wynik:** Pozytywny. PHP zgłosił brak błędów składni, a `git diff --check` nie wykazał problemów.
