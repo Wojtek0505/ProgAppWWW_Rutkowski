@@ -1,3 +1,4 @@
+
 <?php
 
 session_set_cookie_params([
@@ -108,6 +109,87 @@ function ListaPodstron(PDO $pdo_admin): void
         error_log($e->getMessage());
         http_response_code(500);
         exit('Wystąpił błąd podczas pobierania listy podstron.');
+    }
+}
+
+/*
+ * Pobiera wszystkie kategorie jednym zapytaniem SQL.
+ */
+function PobierzKategorie(PDO $pdo_admin): array
+{
+    $zapytanie = $pdo_admin->query(
+        'SELECT id, matka, nazwa FROM kategorie ORDER BY nazwa, id'
+    );
+
+    return $zapytanie->fetchAll(PDO::FETCH_ASSOC);
+}
+
+/*
+ * Grupuje kategorie według identyfikatora rodzica.
+ * Wartość 0 oznacza kategorie główne, których matka wynosi NULL.
+ */
+function GrupujKategorie(array $kategorie): array
+{
+    $dzieci = [];
+
+    foreach ($kategorie as $kategoria) {
+        $kluczMatki = $kategoria['matka'] === null
+            ? 0
+            : (int) $kategoria['matka'];
+
+        $dzieci[$kluczMatki][] = $kategoria;
+    }
+
+    return $dzieci;
+}
+
+/*
+ * Rekurencyjnie wyświetla kategorie.
+ * Funkcja korzysta wyłącznie z przygotowanej tablicy.
+ */
+function WyswietlDzieciKategorii(array $dzieci, int $idMatki = 0): void
+{
+    if (empty($dzieci[$idMatki])) {
+        return;
+    }
+
+    echo '<ul>';
+
+    foreach ($dzieci[$idMatki] as $kategoria) {
+        $id = (int) $kategoria['id'];
+
+        echo '<li>' . h($kategoria['nazwa']);
+
+        WyswietlDzieciKategorii($dzieci, $id);
+
+        echo '</li>';
+    }
+
+    echo '</ul>';
+}
+
+/*
+ * Wyświetla kompletne drzewo kategorii.
+ */
+function ListaKategorii(PDO $pdo_admin): void
+{
+    try {
+        $kategorie = PobierzKategorie($pdo_admin);
+
+        echo '<h2>Drzewo kategorii</h2>';
+
+        if (empty($kategorie)) {
+            echo '<p>Brak kategorii</p>';
+            return;
+        }
+
+        $dzieci = GrupujKategorie($kategorie);
+
+        WyswietlDzieciKategorii($dzieci);
+    } catch (PDOException $e) {
+        error_log($e->getMessage());
+        http_response_code(500);
+        exit('Wystąpił błąd podczas pobierania kategorii.');
     }
 }
 
@@ -246,6 +328,9 @@ if (isset($_SESSION['reset_password_flash'])) {
     $typKomunikatu = 'sukces';
 }
 
+/*
+ * Obsługa operacji POST.
+ */
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         if (
@@ -425,8 +510,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
+/*
+ * Wybór widoku panelu.
+ */
+$widok = $_GET['widok'] ?? 'podstrony';
+
+if (!is_string($widok) || !in_array($widok, ['podstrony', 'kategorie'], true)) {
+    http_response_code(400);
+    $komunikat = 'Nieprawidłowy widok panelu.';
+    $widok = 'podstrony';
+}
+
+/*
+ * Pobieranie podstrony do edycji.
+ * Edycja jest dostępna wyłącznie w widoku podstron.
+ */
 if (
     $_SERVER['REQUEST_METHOD'] === 'GET' &&
+    $widok === 'podstrony' &&
     AdminSesjaAktywna($pdoAuth) &&
     isset($_GET['edytuj'])
 ) {
@@ -472,85 +573,99 @@ if (
         <h2>Witaj w panelu administracyjnym!</h2>
         <p>Jesteś zalogowany jako administrator.</p>
 
-        <?php ListaPodstron($pdo_admin); ?>
+        <nav>
+            <a href="admin.php">Lista podstron</a>
+            |
+            <a href="admin.php?widok=kategorie">Kategorie</a>
+        </nav>
 
-        <h2><?= $edytowanaPodstrona === null ? 'Dodaj podstronę' : 'Edytuj podstronę' ?></h2>
+        <?php if ($widok === 'kategorie'): ?>
 
-        <form method="POST" action="admin.php">
-            <input
-                type="hidden"
-                name="akcja"
-                value="<?= $edytowanaPodstrona === null ? 'dodaj' : 'zapisz' ?>"
-            >
+            <?php ListaKategorii($pdo_admin); ?>
 
-            <?php if ($edytowanaPodstrona !== null): ?>
-                <input type="hidden" name="id" value="<?= h($edytowanaPodstrona['id']) ?>">
-            <?php endif; ?>
+        <?php else: ?>
 
-            <input type="hidden" name="csrf_admin" value="<?= h($_SESSION['csrf_admin']) ?>">
+            <?php ListaPodstron($pdo_admin); ?>
 
-            <p>
-                <label for="alias">Alias:</label><br>
+            <h2><?= $edytowanaPodstrona === null ? 'Dodaj podstronę' : 'Edytuj podstronę' ?></h2>
+
+            <form method="POST" action="admin.php">
                 <input
-                    type="text"
-                    id="alias"
-                    name="alias"
-                    maxlength="20"
-                    pattern="[a-z0-9-]{1,20}"
-                    required
-                    value="<?= h($edytowanaPodstrona['alias'] ?? '') ?>"
+                    type="hidden"
+                    name="akcja"
+                    value="<?= $edytowanaPodstrona === null ? 'dodaj' : 'zapisz' ?>"
                 >
-            </p>
 
-            <p>
-                <label for="page_title">Tytuł:</label><br>
-                <input
-                    type="text"
-                    id="page_title"
-                    name="page_title"
-                    maxlength="255"
-                    required
-                    value="<?= h($edytowanaPodstrona['page_title'] ?? '') ?>"
-                >
-            </p>
-
-            <p>
-                <label for="page_content">Treść HTML:</label><br>
-                <textarea
-                    id="page_content"
-                    name="page_content"
-                    rows="15"
-                    cols="80"
-                    maxlength="60000"
-                    required
-                ><?= h($edytowanaPodstrona['page_content'] ?? '') ?></textarea>
-            </p>
-
-            <p>
-                <?php if (($edytowanaPodstrona['alias'] ?? '') === 'glowna'): ?>
-                    <input type="hidden" name="status" value="1">
-                    <input type="checkbox" checked disabled>
-                    <label>Opublikowana (strona główna musi pozostać opublikowana)</label>
-                <?php else: ?>
-                    <input
-                        type="checkbox"
-                        id="status"
-                        name="status"
-                        value="1"
-                        <?= !isset($edytowanaPodstrona) || (int) $edytowanaPodstrona['status'] === 1 ? 'checked' : '' ?>
-                    >
-                    <label for="status">Opublikowana</label>
+                <?php if ($edytowanaPodstrona !== null): ?>
+                    <input type="hidden" name="id" value="<?= h($edytowanaPodstrona['id']) ?>">
                 <?php endif; ?>
-            </p>
 
-            <button type="submit">
-                <?= $edytowanaPodstrona === null ? 'Dodaj podstronę' : 'Zapisz zmiany' ?>
-            </button>
+                <input type="hidden" name="csrf_admin" value="<?= h($_SESSION['csrf_admin']) ?>">
 
-            <?php if ($edytowanaPodstrona !== null): ?>
-                <a href="admin.php">Anuluj edycję</a>
-            <?php endif; ?>
-        </form>
+                <p>
+                    <label for="alias">Alias:</label><br>
+                    <input
+                        type="text"
+                        id="alias"
+                        name="alias"
+                        maxlength="20"
+                        pattern="[a-z0-9-]{1,20}"
+                        required
+                        value="<?= h($edytowanaPodstrona['alias'] ?? '') ?>"
+                    >
+                </p>
+
+                <p>
+                    <label for="page_title">Tytuł:</label><br>
+                    <input
+                        type="text"
+                        id="page_title"
+                        name="page_title"
+                        maxlength="255"
+                        required
+                        value="<?= h($edytowanaPodstrona['page_title'] ?? '') ?>"
+                    >
+                </p>
+
+                <p>
+                    <label for="page_content">Treść HTML:</label><br>
+                    <textarea
+                        id="page_content"
+                        name="page_content"
+                        rows="15"
+                        cols="80"
+                        maxlength="60000"
+                        required
+                    ><?= h($edytowanaPodstrona['page_content'] ?? '') ?></textarea>
+                </p>
+
+                <p>
+                    <?php if (($edytowanaPodstrona['alias'] ?? '') === 'glowna'): ?>
+                        <input type="hidden" name="status" value="1">
+                        <input type="checkbox" checked disabled>
+                        <label>Opublikowana (strona główna musi pozostać opublikowana)</label>
+                    <?php else: ?>
+                        <input
+                            type="checkbox"
+                            id="status"
+                            name="status"
+                            value="1"
+                            <?= $edytowanaPodstrona === null || (int) $edytowanaPodstrona['status'] === 1 ? 'checked' : '' ?>
+                        >
+                        <label for="status">Opublikowana</label>
+                    <?php endif; ?>
+                </p>
+
+                <button type="submit">
+                    <?= $edytowanaPodstrona === null ? 'Dodaj podstronę' : 'Zapisz zmiany' ?>
+                </button>
+
+                <?php if ($edytowanaPodstrona !== null): ?>
+                    <a href="admin.php">Anuluj edycję</a>
+                <?php endif; ?>
+            </form>
+
+        <?php endif; ?>
 
         <form method="POST" action="admin.php">
             <input type="hidden" name="akcja" value="logout">
