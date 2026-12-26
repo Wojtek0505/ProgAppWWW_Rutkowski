@@ -28,7 +28,7 @@ function h($wartosc): string
 function PobierzId($wartosc): int
 {
     if (!is_string($wartosc) && !is_int($wartosc)) {
-        throw new InvalidArgumentException('Nieprawidłowy identyfikator podstrony.');
+        throw new InvalidArgumentException('Nieprawidłowy identyfikator.');
     }
 
     $id = filter_var($wartosc, FILTER_VALIDATE_INT, [
@@ -36,7 +36,7 @@ function PobierzId($wartosc): int
     ]);
 
     if ($id === false) {
-        throw new InvalidArgumentException('Nieprawidłowy identyfikator podstrony.');
+        throw new InvalidArgumentException('Nieprawidłowy identyfikator.');
     }
 
     return $id;
@@ -125,6 +125,22 @@ function PobierzKategorie(PDO $pdo_admin): array
 }
 
 /*
+ * Pobiera pojedynczą kategorię na podstawie ID.
+ */
+function PobierzKategoriePoId(PDO $pdo_admin, int $id): ?array
+{
+    $zapytanie = $pdo_admin->prepare(
+        'SELECT id, matka, nazwa FROM kategorie WHERE id = :id'
+    );
+
+    $zapytanie->execute(['id' => $id]);
+
+    $wynik = $zapytanie->fetch(PDO::FETCH_ASSOC);
+
+    return $wynik ?: null;
+}
+
+/*
  * Grupuje kategorie według identyfikatora rodzica.
  * Wartość 0 oznacza kategorie główne, których matka wynosi NULL.
  */
@@ -144,8 +160,79 @@ function GrupujKategorie(array $kategorie): array
 }
 
 /*
+ * Zwraca wszystkie identyfikatory potomków danej kategorii.
+ */
+function PobierzPotomkowKategorii(array $kategorie, int $id): array
+{
+    $dzieci = GrupujKategorie($kategorie);
+    $potomkowie = [];
+    $kolejka = [$id];
+
+    while (!empty($kolejka)) {
+        $aktualna = array_shift($kolejka);
+
+        foreach ($dzieci[$aktualna] ?? [] as $dziecko) {
+            $idDziecka = (int) $dziecko['id'];
+
+            if (!in_array($idDziecka, $potomkowie, true)) {
+                $potomkowie[] = $idDziecka;
+                $kolejka[] = $idDziecka;
+            }
+        }
+    }
+
+    return $potomkowie;
+}
+
+/*
+ * Sprawdza, czy przypisanie nowego rodzica nie spowoduje cyklu.
+ */
+function SprawdzCzyNiePowstanieCykl(
+    PDO $pdo_admin,
+    int $idKategorii,
+    ?int $nowaMatka
+): void {
+    $odwiedzone = [];
+
+    while ($nowaMatka !== null) {
+        if ($nowaMatka === $idKategorii) {
+            throw new InvalidArgumentException(
+                'Nie można przenieść kategorii do samej siebie ani do jej potomka.'
+            );
+        }
+
+        if (in_array($nowaMatka, $odwiedzone, true)) {
+            throw new RuntimeException(
+                'Wykryto nieprawidłową strukturę kategorii.',
+                409
+            );
+        }
+
+        $odwiedzone[] = $nowaMatka;
+
+        $zapytanie = $pdo_admin->prepare(
+            'SELECT matka FROM kategorie WHERE id = :id'
+        );
+
+        $zapytanie->execute(['id' => $nowaMatka]);
+
+        $wynik = $zapytanie->fetch(PDO::FETCH_ASSOC);
+
+        if ($wynik === false) {
+            throw new InvalidArgumentException(
+                'Wybrana kategoria nadrzędna nie istnieje.'
+            );
+        }
+
+        $nowaMatka = $wynik['matka'] === null
+            ? null
+            : (int) $wynik['matka'];
+    }
+}
+
+/*
  * Rekurencyjnie wyświetla kategorie.
- * Funkcja korzysta wyłącznie z przygotowanej tablicy.
+ * Każda kategoria otrzymuje opcję edycji i usuwania.
  */
 function WyswietlDzieciKategorii(array $dzieci, int $idMatki = 0): void
 {
@@ -158,7 +245,21 @@ function WyswietlDzieciKategorii(array $dzieci, int $idMatki = 0): void
     foreach ($dzieci[$idMatki] as $kategoria) {
         $id = (int) $kategoria['id'];
 
-        echo '<li>' . h($kategoria['nazwa']);
+        echo '<li>';
+        echo h($kategoria['nazwa']);
+        echo ' <a href="admin.php?widok=kategorie&edytuj_kategorie=' . $id . '">Edytuj</a>';
+        echo ' | ';
+
+        echo '<form method="POST" action="admin.php?widok=kategorie" style="display:inline" ';
+        echo 'onsubmit="return confirm(\'Czy na pewno usunąć tę kategorię?\')">';
+
+        echo '<input type="hidden" name="akcja" value="usun_kategorie">';
+        echo '<input type="hidden" name="id" value="' . $id . '">';
+        echo '<input type="hidden" name="csrf_admin" value="' .
+            h($_SESSION['csrf_admin']) . '">';
+
+        echo '<button type="submit">Usuń</button>';
+        echo '</form>';
 
         WyswietlDzieciKategorii($dzieci, $id);
 
@@ -169,7 +270,132 @@ function WyswietlDzieciKategorii(array $dzieci, int $idMatki = 0): void
 }
 
 /*
- * Wyświetla kompletne drzewo kategorii.
+ * Rekurencyjnie tworzy opcje listy wyboru rodzica kategorii.
+ * Możliwe jest pominięcie kategorii wskazanych w tablicy wykluczonych ID.
+ */
+function WyswietlOpcjeKategorii(
+    array $dzieci,
+    int $idMatki = 0,
+    int $poziom = 0,
+    array $wykluczone = [],
+    ?int $zaznaczona = null
+): void {
+    if (empty($dzieci[$idMatki])) {
+        return;
+    }
+
+    foreach ($dzieci[$idMatki] as $kategoria) {
+        $id = (int) $kategoria['id'];
+
+        if (in_array($id, $wykluczone, true)) {
+            continue;
+        }
+
+        $etykieta = str_repeat('— ', $poziom) . $kategoria['nazwa'];
+        $selected = $zaznaczona === $id ? ' selected' : '';
+
+        echo '<option value="' . $id . '"' . $selected . '>';
+        echo h($etykieta);
+        echo '</option>';
+
+        WyswietlOpcjeKategorii(
+            $dzieci,
+            $id,
+            $poziom + 1,
+            $wykluczone,
+            $zaznaczona
+        );
+    }
+}
+
+/*
+ * Wyświetla formularz dodawania kategorii i podkategorii.
+ */
+function FormularzDodawaniaKategorii(array $kategorie): void
+{
+    $dzieci = GrupujKategorie($kategorie);
+
+    echo '<h2>Dodaj kategorię</h2>';
+    echo '<form method="POST" action="admin.php">';
+    echo '<input type="hidden" name="akcja" value="dodaj_kategorie">';
+    echo '<input type="hidden" name="csrf_admin" value="' . h($_SESSION['csrf_admin']) . '">';
+
+    echo '<p>';
+    echo '<label for="nazwa_kategorii">Nazwa kategorii:</label><br>';
+    echo '<input type="text" id="nazwa_kategorii" name="nazwa" maxlength="100" required>';
+    echo '</p>';
+
+    echo '<p>';
+    echo '<label for="matka_kategorii">Kategoria nadrzędna:</label><br>';
+    echo '<select id="matka_kategorii" name="matka" required>';
+    echo '<option value="glowna">Kategoria główna</option>';
+
+    WyswietlOpcjeKategorii($dzieci);
+
+    echo '</select>';
+    echo '</p>';
+
+    echo '<button type="submit">Dodaj kategorię</button>';
+    echo '</form>';
+}
+
+/*
+ * Wyświetla formularz edycji kategorii.
+ * Kategoria nie może zostać przeniesiona do samej siebie ani do potomka.
+ */
+function FormularzEdycjiKategorii(
+    array $kategoria,
+    array $kategorie
+): void {
+    $id = (int) $kategoria['id'];
+    $dzieci = GrupujKategorie($kategorie);
+
+    $wykluczone = PobierzPotomkowKategorii($kategorie, $id);
+    $wykluczone[] = $id;
+
+    $aktualnaMatka = $kategoria['matka'] === null
+        ? null
+        : (int) $kategoria['matka'];
+
+    echo '<h2>Edytuj kategorię</h2>';
+    echo '<form method="POST" action="admin.php?widok=kategorie">';
+    echo '<input type="hidden" name="akcja" value="zapisz_kategorie">';
+    echo '<input type="hidden" name="id" value="' . $id . '">';
+    echo '<input type="hidden" name="csrf_admin" value="' .
+        h($_SESSION['csrf_admin']) . '">';
+
+    echo '<p>';
+    echo '<label for="nazwa_edycja">Nazwa kategorii:</label><br>';
+    echo '<input type="text" id="nazwa_edycja" name="nazwa" maxlength="100" required value="' .
+        h($kategoria['nazwa']) . '">';
+    echo '</p>';
+
+    echo '<p>';
+    echo '<label for="matka_edycja">Kategoria nadrzędna:</label><br>';
+    echo '<select id="matka_edycja" name="matka" required>';
+
+    $zaznaczonaGlowna = $aktualnaMatka === null ? ' selected' : '';
+    echo '<option value="glowna"' . $zaznaczonaGlowna . '>Kategoria główna</option>';
+
+    WyswietlOpcjeKategorii(
+        $dzieci,
+        0,
+        0,
+        $wykluczone,
+        $aktualnaMatka
+    );
+
+    echo '</select>';
+    echo '</p>';
+
+    echo '<button type="submit">Zapisz zmiany</button> ';
+    echo '<a href="admin.php?widok=kategorie">Anuluj</a>';
+    echo '</form>';
+}
+
+/*
+ * Wyświetla kompletne drzewo kategorii oraz formularze dodawania i edycji.
+ * Wszystkie kategorie są pobierane jednym zapytaniem SQL.
  */
 function ListaKategorii(PDO $pdo_admin): void
 {
@@ -180,17 +406,85 @@ function ListaKategorii(PDO $pdo_admin): void
 
         if (empty($kategorie)) {
             echo '<p>Brak kategorii</p>';
-            return;
+        } else {
+            $dzieci = GrupujKategorie($kategorie);
+            WyswietlDzieciKategorii($dzieci);
         }
 
-        $dzieci = GrupujKategorie($kategorie);
+        if (isset($_GET['edytuj_kategorie'])) {
+            $id = PobierzId($_GET['edytuj_kategorie']);
+            $edytowana = PobierzKategoriePoId($pdo_admin, $id);
 
-        WyswietlDzieciKategorii($dzieci);
+            if ($edytowana === null) {
+                http_response_code(404);
+                echo '<p>Nie znaleziono kategorii.</p>';
+            } else {
+                FormularzEdycjiKategorii($edytowana, $kategorie);
+            }
+        } else {
+            FormularzDodawaniaKategorii($kategorie);
+        }
+    } catch (InvalidArgumentException $e) {
+        http_response_code(400);
+        echo '<p role="alert">' . h($e->getMessage()) . '</p>';
+        FormularzDodawaniaKategorii(PobierzKategorie($pdo_admin));
     } catch (PDOException $e) {
         error_log($e->getMessage());
         http_response_code(500);
         exit('Wystąpił błąd podczas pobierania kategorii.');
     }
+}
+
+/*
+ * Sprawdza nazwę nowej kategorii.
+ */
+function WalidujNazweKategorii($wartosc): string
+{
+    if (!is_string($wartosc) || !preg_match('//u', $wartosc)) {
+        throw new InvalidArgumentException('Nieprawidłowa nazwa kategorii.');
+    }
+
+    $nazwa = trim($wartosc);
+
+    if ($nazwa === '' || mb_strlen($nazwa, 'UTF-8') > 100) {
+        throw new InvalidArgumentException('Nazwa kategorii musi mieć od 1 do 100 znaków.');
+    }
+
+    return $nazwa;
+}
+
+/*
+ * Waliduje rodzica kategorii. Tylko jawna wartość "glowna" oznacza NULL.
+ */
+function WalidujMatkeKategorii($wartosc, PDO $pdo_admin): ?int
+{
+    if ($wartosc === 'glowna') {
+        return null;
+    }
+
+    if (!is_string($wartosc)) {
+        throw new InvalidArgumentException('Nieprawidłowa kategoria nadrzędna.');
+    }
+
+    $idMatki = filter_var($wartosc, FILTER_VALIDATE_INT, [
+        'options' => ['min_range' => 1]
+    ]);
+
+    if ($idMatki === false) {
+        throw new InvalidArgumentException('Wybierz prawidłową kategorię nadrzędną.');
+    }
+
+    $zapytanie = $pdo_admin->prepare(
+        'SELECT id FROM kategorie WHERE id = :id LIMIT 1'
+    );
+
+    $zapytanie->execute(['id' => $idMatki]);
+
+    if ($zapytanie->fetchColumn() === false) {
+        throw new InvalidArgumentException('Wybrana kategoria nadrzędna nie istnieje.');
+    }
+
+    return (int) $idMatki;
 }
 
 function WalidujTytul($wartosc): string
@@ -329,6 +623,17 @@ if (isset($_SESSION['reset_password_flash'])) {
 }
 
 /*
+ * Wstępny wybór widoku panelu. POST z formularza kategorii pozostaje w tym widoku.
+ */
+$widok = $_GET['widok'] ?? (
+    in_array(
+        $_POST['akcja'] ?? '',
+        ['dodaj_kategorie', 'zapisz_kategorie', 'usun_kategorie'],
+        true
+    ) ? 'kategorie' : 'podstrony'
+);
+
+/*
  * Obsługa operacji POST.
  */
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -410,6 +715,103 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             throw new RuntimeException('Brak uprawnień do wykonania tej operacji.', 403);
         }
 
+        if ($akcja === 'dodaj_kategorie') {
+            $nazwa = WalidujNazweKategorii($_POST['nazwa'] ?? null);
+            $matka = WalidujMatkeKategorii($_POST['matka'] ?? null, $pdo_admin);
+
+            $zapytanie = $pdo_admin->prepare(
+                'INSERT INTO kategorie (matka, nazwa)
+                 VALUES (:matka, :nazwa)'
+            );
+
+            $zapytanie->bindValue(
+                ':matka',
+                $matka,
+                $matka === null ? PDO::PARAM_NULL : PDO::PARAM_INT
+            );
+
+            $zapytanie->bindValue(':nazwa', $nazwa, PDO::PARAM_STR);
+            $zapytanie->execute();
+
+            $_SESSION['komunikat_admin'] = 'Kategoria została dodana.';
+            header('Location: admin.php?widok=kategorie', true, 303);
+            exit;
+        }
+
+        if ($akcja === 'zapisz_kategorie') {
+            $id = PobierzId($_POST['id'] ?? null);
+            $istniejaca = PobierzKategoriePoId($pdo_admin, $id);
+
+            if ($istniejaca === null) {
+                throw new RuntimeException('Nie znaleziono kategorii.', 404);
+            }
+
+            $nazwa = WalidujNazweKategorii($_POST['nazwa'] ?? null);
+            $matka = WalidujMatkeKategorii($_POST['matka'] ?? null, $pdo_admin);
+
+            SprawdzCzyNiePowstanieCykl($pdo_admin, $id, $matka);
+
+            $zapytanie = $pdo_admin->prepare(
+                'UPDATE kategorie
+                 SET nazwa = :nazwa, matka = :matka
+                 WHERE id = :id'
+            );
+
+            $zapytanie->bindValue(':nazwa', $nazwa, PDO::PARAM_STR);
+
+            $zapytanie->bindValue(
+                ':matka',
+                $matka,
+                $matka === null ? PDO::PARAM_NULL : PDO::PARAM_INT
+            );
+
+            $zapytanie->bindValue(':id', $id, PDO::PARAM_INT);
+            $zapytanie->execute();
+
+            $_SESSION['komunikat_admin'] = 'Kategoria została zaktualizowana.';
+            header('Location: admin.php?widok=kategorie', true, 303);
+            exit;
+        }
+
+        /*
+         * Usuwanie kategorii.
+         * Dozwolone jest wyłącznie usuwanie kategorii bez podkategorii.
+         */
+        if ($akcja === 'usun_kategorie') {
+            $id = PobierzId($_POST['id'] ?? null);
+
+            $istniejaca = PobierzKategoriePoId($pdo_admin, $id);
+
+            if ($istniejaca === null) {
+                throw new RuntimeException('Nie znaleziono kategorii.', 404);
+            }
+
+            $zapytanie = $pdo_admin->prepare(
+                'SELECT COUNT(*) FROM kategorie WHERE matka = :id'
+            );
+
+            $zapytanie->execute(['id' => $id]);
+
+            $liczbaDzieci = (int) $zapytanie->fetchColumn();
+
+            if ($liczbaDzieci > 0) {
+                throw new RuntimeException(
+                    'Nie można usunąć kategorii, która posiada podkategorie.',
+                    409
+                );
+            }
+
+            $zapytanie = $pdo_admin->prepare(
+                'DELETE FROM kategorie WHERE id = :id'
+            );
+
+            $zapytanie->execute(['id' => $id]);
+
+            $_SESSION['komunikat_admin'] = 'Kategoria została usunięta.';
+            header('Location: admin.php?widok=kategorie', true, 303);
+            exit;
+        }
+
         if ($akcja === 'dodaj' || $akcja === 'zapisz') {
             $tytul = WalidujTytul($_POST['page_title'] ?? null);
             $alias = WalidujAlias($_POST['alias'] ?? null);
@@ -441,6 +843,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if ($istniejaca['alias'] === 'glowna' && $status !== 1) {
                 throw new RuntimeException('Nie można odpublikować podstrony głównej.', 409);
+            }
+
+            if ($istniejaca['alias'] === 'glowna' && $alias !== 'glowna') {
+                throw new RuntimeException('Nie można zmienić aliasu strony głównej.', 409);
             }
 
             $zapytanie = $pdo_admin->prepare(
@@ -485,6 +891,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } catch (InvalidArgumentException $e) {
         http_response_code(400);
         $komunikat = $e->getMessage();
+
+        if (in_array(
+            $_POST['akcja'] ?? '',
+            ['dodaj_kategorie', 'zapisz_kategorie', 'usun_kategorie'],
+            true
+        )) {
+            $widok = 'kategorie';
+        }
+    } catch (PDOException $e) {
+        error_log($e->getMessage());
+
+        if ($e->getCode() === '23000') {
+            http_response_code(409);
+
+            if (in_array(
+                $_POST['akcja'] ?? '',
+                ['dodaj_kategorie', 'zapisz_kategorie', 'usun_kategorie'],
+                true
+            )) {
+                $komunikat = 'Nie można wykonać operacji na kategorii. Sprawdź wybraną kategorię nadrzędną lub powiązania z podkategoriami.';
+                $widok = 'kategorie';
+            } else {
+                $komunikat = 'Podany alias jest już zajęty.';
+            }
+        } else {
+            http_response_code(500);
+            $komunikat = 'Wystąpił błąd podczas wykonywania operacji na bazie danych.';
+        }
     } catch (RuntimeException $e) {
         $kod = $e->getCode();
 
@@ -493,15 +927,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         $komunikat = $e->getMessage();
-    } catch (PDOException $e) {
-        error_log($e->getMessage());
 
-        if ($e->getCode() === '23000') {
-            http_response_code(409);
-            $komunikat = 'Podany alias jest już zajęty.';
-        } else {
-            http_response_code(500);
-            $komunikat = 'Wystąpił błąd podczas wykonywania operacji na bazie danych.';
+        if (in_array(
+            $_POST['akcja'] ?? '',
+            ['dodaj_kategorie', 'zapisz_kategorie', 'usun_kategorie'],
+            true
+        )) {
+            $widok = 'kategorie';
         }
     } catch (Throwable $e) {
         error_log($e->getMessage());
@@ -511,14 +943,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 /*
- * Wybór widoku panelu.
+ * Walidacja wybranego widoku panelu.
  */
-$widok = $_GET['widok'] ?? 'podstrony';
-
 if (!is_string($widok) || !in_array($widok, ['podstrony', 'kategorie'], true)) {
     http_response_code(400);
     $komunikat = 'Nieprawidłowy widok panelu.';
     $widok = 'podstrony';
+}
+
+/*
+ * Jednorazowe sprawdzenie sesji z obsługą błędu bazy.
+ */
+try {
+    $zalogowany = AdminSesjaAktywna($pdoAuth);
+} catch (RuntimeException $e) {
+    error_log($e->getMessage());
+    http_response_code(500);
+    $komunikat = 'Nie można zweryfikować sesji administratora.';
+    $typKomunikatu = 'blad';
+    $zalogowany = false;
 }
 
 /*
@@ -528,7 +971,7 @@ if (!is_string($widok) || !in_array($widok, ['podstrony', 'kategorie'], true)) {
 if (
     $_SERVER['REQUEST_METHOD'] === 'GET' &&
     $widok === 'podstrony' &&
-    AdminSesjaAktywna($pdoAuth) &&
+    $zalogowany &&
     isset($_GET['edytuj'])
 ) {
     try {
@@ -568,7 +1011,7 @@ if (
         </p>
     <?php endif; ?>
 
-    <?php if (AdminSesjaAktywna($pdoAuth)): ?>
+    <?php if ($zalogowany): ?>
 
         <h2>Witaj w panelu administracyjnym!</h2>
         <p>Jesteś zalogowany jako administrator.</p>
