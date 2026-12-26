@@ -24,3 +24,7 @@ cfg.php
 /lab9/vendor/
 /lab9/sql/backup_lab8.sql
 /lab9/admin/*.bak
+
+/lab10/vendor/
+/lab10/admin/*.bak
+/lab10/sql/backup_lab8.sql
